@@ -1,218 +1,148 @@
-# Byte-compiled / optimized / DLL files
-__pycache__/
-*.py[codz]
-*$py.class
+import pygame
+import math
+import sys
 
-# C extensions
-*.so
+pygame.init()
 
-# Distribution / packaging
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-share/python-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
+# Display Settings
+WIDTH, HEIGHT = 800, 600
+win = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("Multiplayer Gun Game")
+pygame.mouse.set_visible(False) # Hide default mouse for custom crosshair
 
-# PyInstaller
-#   Usually these files are written by a python script from a template
-#   before PyInstaller builds the exe, so as to inject date/other infos into it.
-*.manifest
-*.spec
+# Colors
+WHITE = (255, 255, 255)
+BLACK = (0, 0, 0)
+RED = (255, 0, 0)
+BLUE = (0, 0, 255)
+GREEN = (0, 255, 0)
 
-# Installer logs
-pip-log.txt
-pip-delete-this-directory.txt
+# ----------------- WEAPON CLASSES -----------------
+class Weapon:
+    def __init__(self, name, ammo, damage, fire_rate):
+        self.name = name
+        self.ammo = ammo
+        self.damage = damage
+        self.fire_rate = fire_rate
 
-# Unit test / coverage reports
-htmlcov/
-.tox/
-.nox/
-.coverage
-.coverage.*
-.cache
-nosetests.xml
-coverage.xml
-*.cover
-*.py.cover
-.hypothesis/
-.pytest_cache/
-cover/
+    def attack(self, player_x, player_y, target_x, target_y):
+        print(f"Firing {self.name}!")
 
-# Translations
-*.mo
-*.pot
+# Melee Mechanics
+class Katana(Weapon):
+    def __init__(self):
+        super().__init__("Katana", float('inf'), 40, 1.0)
+    def right_click_ability(self):
+        print("Katana Reflect: Deflecting incoming bullets!")
 
-# Django stuff:
-*.log
-local_settings.py
-db.sqlite3
-db.sqlite3-journal
+class Scythe(Weapon):
+    def __init__(self):
+        super().__init__("Scythe", float('inf'), 50, 1.5)
+    def right_click_ability(self, player):
+        print("Scythe Dash: Dashing 7 units forward!")
+        # Logic to move player forward based on look angle
 
-# Flask stuff:
-instance/
-.webassets-cache
+class Fist(Weapon):
+    def __init__(self):
+        super().__init__("Fist", float('inf'), 10, 0.5)
+    def right_click_ability(self, player):
+        print("Fist: Double Jump Activated!")
 
-# Scrapy stuff:
-.scrapy
+class Knife(Weapon):
+    def __init__(self):
+        super().__init__("Knife", float('inf'), 20, 0.8)
+    def attack(self, target_facing_angle, player_attack_angle):
+        # Backstab logic: If angles align, instant kill
+        print("Knife: Backstab Attempt! Instant Kill if hit from behind.")
 
-# Sphinx documentation
-docs/_build/
+# ----------------- PLAYER CLASS -----------------
+class Player:
+    def __init__(self, x, y, team):
+        self.x = x
+        self.y = y
+        self.team = team
+        self.color = BLUE if team == 1 else RED
+        self.speed = 4
+        self.dash_cooldown = 0
+        
+        # Loadouts
+        self.primary = Weapon("Assault Rifle", 30, 25, 0.1)
+        self.secondary = Weapon("Handgun", 12, 15, 0.4)
+        self.melee = Katana()
+        self.current_weapon = self.primary
 
-# PyBuilder
-.pybuilder/
-target/
+    def move(self, keys):
+        if keys[pygame.K_w]: self.y -= self.speed
+        if keys[pygame.K_s]: self.y += self.speed
+        if keys[pygame.K_a]: self.x -= self.speed
+        if keys[pygame.K_d]: self.x += self.speed
 
-# Jupyter Notebook
-.ipynb_checkpoints
+    def dash(self):
+        if self.dash_cooldown == 0:
+            self.speed = 15 # Dash burst
+            self.dash_cooldown = 30 # Frames until dash ends/recharges
 
-# IPython
-profile_default/
-ipython_config.py
+    def update(self):
+        if self.dash_cooldown > 0:
+            self.dash_cooldown -= 1
+            if self.dash_cooldown == 20: # Dash ends after 10 frames
+                self.speed = 4
 
-# pyenv
-#   For a library or package, you might want to ignore these files since the code is
-#   intended to run in multiple environments; otherwise, check them in:
-# .python-version
+    def draw(self, surface):
+        pygame.draw.circle(surface, self.color, (int(self.x), int(self.y)), 15)
 
-# pipenv
-#   According to pypa/pipenv#598, it is recommended to include Pipfile.lock in version control.
-#   However, in case of collaboration, if having platform-specific dependencies or dependencies
-#   having no cross-platform support, pipenv may install dependencies that don't work, or not
-#   install all needed dependencies.
-# Pipfile.lock
+# ----------------- MAIN GAME LOOP -----------------
+def draw_crosshair(surface, x, y):
+    pygame.draw.line(surface, GREEN, (x - 10, y), (x + 10, y), 2)
+    pygame.draw.line(surface, GREEN, (x, y - 10), (x, y + 10), 2)
 
-# UV
-#   Similar to Pipfile.lock, it is generally recommended to include uv.lock in version control.
-#   This is especially recommended for binary packages to ensure reproducibility, and is more
-#   commonly ignored for libraries.
-# uv.lock
+def main():
+    clock = pygame.time.Clock()
+    
+    # In a full game, you would connect to the server here and input a room code.
+    # room_code = input("Enter Room Code: ")
+    # network = connect_to_server(room_code)
+    
+    player = Player(WIDTH//2, HEIGHT//2, team=1)
+    
+    run = True
+    while run:
+        clock.tick(60) # 60 FPS
+        win.fill(BLACK)
+        
+        mouse_x, mouse_y = pygame.mouse.get_pos()
 
-# poetry
-#   Similar to Pipfile.lock, it is generally recommended to include poetry.lock in version control.
-#   This is especially recommended for binary packages to ensure reproducibility, and is more
-#   commonly ignored for libraries.
-#   https://python-poetry.org/docs/basic-usage/#commit-your-poetrylock-file-to-version-control
-# poetry.lock
-# poetry.toml
+        # Event Handling
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                run = False
+            
+            # Attack Input
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                if event.button == 1: # Left Click
+                    player.current_weapon.attack(player.x, player.y, mouse_x, mouse_y)
+                if event.button == 3: # Right Click
+                    if hasattr(player.current_weapon, 'right_click_ability'):
+                        player.current_weapon.right_click_ability()
+            
+            # Dash Input
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_c or event.key == pygame.K_LSHIFT:
+                    player.dash()
 
-# pdm
-#   Similar to Pipfile.lock, it is generally recommended to include pdm.lock in version control.
-#   pdm recommends including project-wide configuration in pdm.toml, but excluding .pdm-python.
-#   https://pdm-project.org/en/latest/usage/project/#working-with-version-control
-# pdm.lock
-# pdm.toml
-.pdm-python
-.pdm-build/
+        # Continuous Input (WASD)
+        keys = pygame.key.get_pressed()
+        player.move(keys)
+        player.update()
 
-# pixi
-#   Similar to Pipfile.lock, it is generally recommended to include pixi.lock in version control.
-# pixi.lock
-#   Pixi creates a virtual environment in the .pixi directory, just like venv module creates one
-#   in the .venv directory. It is recommended not to include this directory in version control.
-.pixi
+        # Rendering
+        player.draw(win)
+        draw_crosshair(win, mouse_x, mouse_y)
+        
+        pygame.display.update()
 
-# PEP 582; used by e.g. github.com/David-OConnor/pyflow and github.com/pdm-project/pdm
-__pypackages__/
+    pygame.quit()
+    sys.exit()
 
-# Celery stuff
-celerybeat-schedule
-celerybeat.pid
-
-# Redis
-*.rdb
-*.aof
-*.pid
-
-# RabbitMQ
-mnesia/
-rabbitmq/
-rabbitmq-data/
-
-# ActiveMQ
-activemq-data/
-
-# SageMath parsed files
-*.sage.py
-
-# Environments
-.env
-.envrc
-.venv
-env/
-venv/
-ENV/
-env.bak/
-venv.bak/
-
-# Spyder project settings
-.spyderproject
-.spyproject
-
-# Rope project settings
-.ropeproject
-
-# mkdocs documentation
-/site
-
-# mypy
-.mypy_cache/
-.dmypy.json
-dmypy.json
-
-# Pyre type checker
-.pyre/
-
-# pytype static type analyzer
-.pytype/
-
-# Cython debug symbols
-cython_debug/
-
-# PyCharm
-#   JetBrains specific template is maintained in a separate JetBrains.gitignore that can
-#   be found at https://github.com/github/gitignore/blob/main/Global/JetBrains.gitignore
-#   and can be added to the global gitignore or merged into this file.  For a more nuclear
-#   option (not recommended) you can uncomment the following to ignore the entire idea folder.
-# .idea/
-
-# Abstra
-#   Abstra is an AI-powered process automation framework.
-#   Ignore directories containing user credentials, local state, and settings.
-#   Learn more at https://abstra.io/docs
-.abstra/
-
-# Visual Studio Code
-#   Visual Studio Code specific template is maintained in a separate VisualStudioCode.gitignore 
-#   that can be found at https://github.com/github/gitignore/blob/main/Global/VisualStudioCode.gitignore
-#   and can be added to the global gitignore or merged into this file. However, if you prefer, 
-#   you could uncomment the following to ignore the entire vscode folder
-# .vscode/
-# Temporary file for partial code execution
-tempCodeRunnerFile.py
-
-# Ruff stuff:
-.ruff_cache/
-
-# PyPI configuration file
-.pypirc
-
-# Marimo
-marimo/_static/
-marimo/_lsp/
-__marimo__/
-
-# Streamlit
-.streamlit/secrets.toml
+if __name__ == "__main__":
+    main()
