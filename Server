@@ -1,0 +1,49 @@
+import socket
+import threading
+import pickle
+
+HOST = '127.0.0.1' # Change to your local IPv4 address to play across a network
+PORT = 5555
+
+server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+server.bind((HOST, PORT))
+server.listen()
+
+rooms = {} # Maps room_code -> {'players': [], 'team_1_score': 0, 'team_2_score': 0}
+
+print(f"Server started on {HOST}:{PORT}")
+
+def handle_client(conn, addr):
+    try:
+        # Wait for the room code from the client
+        room_code = conn.recv(1024).decode('utf-8')
+        
+        if room_code not in rooms:
+            rooms[room_code] = {'players': [], 'team_1_score': 0, 'team_2_score': 0}
+            
+        team = 1 if len(rooms[room_code]['players']) % 2 == 0 else 2
+        player_id = len(rooms[room_code]['players'])
+        
+        rooms[room_code]['players'].append(conn)
+        print(f"Player {player_id} joined room {room_code} on Team {team}")
+        
+        # Send starting assignment to the client
+        conn.send(pickle.dumps({"id": player_id, "team": team}))
+        
+        while True:
+            data = conn.recv(2048)
+            if not data:
+                break
+                
+            # Here, the server would receive player positions and broadcast them 
+            # to all other players in the same room_code.
+            
+    except Exception as e:
+        print(f"Error: {e}")
+    finally:
+        conn.close()
+
+while True:
+    conn, addr = server.accept()
+    thread = threading.Thread(target=handle_client, args=(conn, addr))
+    thread.start()
